@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Конвертер Энергии Minecraft Mods (FE / RF / EU / Joules)</title>
+    <!-- Подключение Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Подключение шрифтов Inter и JetBrains Mono для цифр -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Иконки Lucide -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        mc: {
+                            bg: '#0f1115',
+                            card: '#181b21',
+                            border: '#2a2f3a',
+                            accent: '#3b82f6',
+                            rf: '#ef4444',      // Красный (Redstone Flux)
+                            fe: '#f97316',      // Оранжевый (Forge Energy)
+                            eu: '#eab308',      // Желтый (IndustrialCraft EU)
+                            joule: '#10b981',   // Изумрудный (Mekanism Joules)
+                            ae: '#a855f7',      // Фиолетовый (Applied Energistics)
+                            mj: '#06b6d4'       // Голубой (BuildCraft MJ)
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-mc-bg text-slate-200 font-sans antialiased min-h-screen flex flex-col selection:bg-blue-500/30 selection:text-blue-200">
+
+    <!-- Уведомление о копировании (вместо alert) -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-emerald-600 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 border border-emerald-400/30">
+            <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+            <span id="toast-message" class="text-sm font-medium">Скопировано в буфер обмена!</span>
+        </div>
+    </div>
+
+    <!-- Шапка -->
+    <header class="border-b border-mc-border bg-mc-card/80 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-red-500 via-amber-500 to-emerald-500 p-0.5 shadow-lg">
+                    <div class="w-full h-full bg-mc-card rounded-[10px] flex items-center justify-center">
+                        <i data-lucide="zap" class="w-6 h-6 text-amber-400"></i>
+                    </div>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold text-white tracking-tight flex items-center gap-2">
+                        MC Energy Converter
+                        <span class="text-xs font-mono px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-400 border border-blue-500/20">v1.20+</span>
+                    </h1>
+                    <p class="text-xs text-slate-400">Интерактивный пересчет RF, FE, EU, Joules, AE и MJ</p>
+                </div>
+            </div>
+
+            <!-- Выбор профиля конвертации (стандартные настройки модов) -->
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+                <label for="preset-select" class="text-xs text-slate-400 whitespace-nowrap">Профиль сборки:</label>
+                <select id="preset-select" class="w-full sm:w-auto bg-mc-bg border border-mc-border text-sm text-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:border-blue-500 transition-colors cursor-pointer">
+                    <option value="mekanism">Стандарт Mekanism (1 FE = 2.5 J | 4 FE = 1 EU)</option>
+                    <option value="classic">Классический (PowerConverters / 1.7.10-1.12.2)</option>
+                    <option value="gregtech">GregTech Community Edition (4 FE = 1 EU)</option>
+                </select>
+            </div>
+        </div>
+    </header>
+
+    <!-- Основной контент -->
+    <main class="flex-grow max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 space-y-8">
+
+        <!-- Панель управления и быстрых значений -->
+        <section class="bg-mc-card border border-mc-border rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 shadow-xl">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-medium text-slate-400 mr-1 flex items-center gap-1">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i> Быстрый ввод (в FE):
+                </span>
+                <button onclick="setQuickValue(1000)" class="px-3 py-1.5 text-xs font-mono rounded-lg bg-mc-bg hover:bg-slate-800 border border-mc-border text-slate-300 transition active:scale-95">1 kFE</button>
+                <button onclick="setQuickValue(100000)" class="px-3 py-1.5 text-xs font-mono rounded-lg bg-mc-bg hover:bg-slate-800 border border-mc-border text-slate-300 transition active:scale-95">100 kFE</button>
+                <button onclick="setQuickValue(1000000)" class="px-3 py-1.5 text-xs font-mono rounded-lg bg-mc-bg hover:bg-slate-800 border border-mc-border text-slate-300 transition active:scale-95">1 MFE</button>
+                <button onclick="setQuickValue(100000000)" class="px-3 py-1.5 text-xs font-mono rounded-lg bg-mc-bg hover:bg-slate-800 border border-mc-border text-slate-300 transition active:scale-95">100 MFE</button>
+                <button onclick="setQuickValue(1000000000)" class="px-3 py-1.5 text-xs font-mono rounded-lg bg-mc-bg hover:bg-slate-800 border border-mc-border text-slate-300 transition active:scale-95">1 GFE</button>
+            </div>
+
+            <div class="flex items-center gap-3 ml-auto">
+                <div class="text-xs text-slate-400 hidden md:block">
+                    Поддержка суффиксов: <code class="text-slate-200 bg-mc-bg px-1.5 py-0.5 rounded">k</code>, <code class="text-slate-200 bg-mc-bg px-1.5 py-0.5 rounded">M</code>, <code class="text-slate-200 bg-mc-bg px-1.5 py-0.5 rounded">G</code>, <code class="text-slate-200 bg-mc-bg px-1.5 py-0.5 rounded">T</code>
+                </div>
+                <button onclick="resetAll()" class="flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 transition active:scale-95">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                    Сбросить
+                </button>
+            </div>
+        </section>
+
+        <!-- Сетка калькулятора (Карточки единиц энергии) -->
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-5" id="converter-grid">
+            
+            <!-- Карточка 1: Forge Energy (FE) -->
+            <div class="bg-mc-card border border-mc-border hover:border-orange-500/50 rounded-2xl p-5 transition-all shadow-lg group relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-1 h-full bg-mc-fe"></div>
+                <div class="flex items-start justify-between mb-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-lg text-white">Forge Energy</span>
+                            <span class="px-2 py-0.5 text-xs font-mono font-bold rounded bg-orange-500/15 text-orange-400 border border-orange-500/30">FE</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-0.5">Базовый стандарт современных модов (1.12+)</p>
+                    </div>
+                    <button onclick="copyField('fe')" title="Копировать значение" class="p-2 rounded-lg bg-mc-bg hover:bg-slate-800 text-slate-400 hover:text-white border border-mc-border transition">
+                        <i data-lucide="copy" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <div class="relative">
+                    <input type="text" id="input-fe" data-unit="fe" placeholder="0" autocomplete="off"
+                        class="energy-input w-full bg-mc-bg border border-mc-border focus:border-orange-500 rounded-xl px-4 py-3.5 text-xl font-mono text-white placeholder-slate-600 focus:outline-none transition-colors pr-16">
+                    <span class="absolute right-4 top-1/2 -translate-y-1/2 font-mono text-sm font-bold text-orange-400 pointer-events-none">FE</span>
+                </div>
+                <div class="mt-2.5 flex items-center justify-between text-xs text-slate-400 font-mono">
+                    <span id="formatted-fe">0 FE</span>
+                    <span class="text-slate-500">Базовая единица (1x)</span>
+                </div>
+            </div>
+
+            <!-- Карточка 2: Redstone Flux (RF) -->
+            <div class="bg-mc-card border border-mc-border hover:border-red-500/50 rounded-2xl p-5 transition-all shadow-lg group relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-1 h-full bg-mc-rf"></div>
+                <div class="flex items-start justify-between mb-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-lg text-white">Redstone Flux</span>
+                            <span class="px-2 py-0.5 text-xs font-mono font-bold rounded bg-red-500/15 text-red-400 border border-red-500/30">RF</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-0.5">Thermal Expansion, Ender IO, Draconic Evolution</p>
+                    </div>
+                    <button onclick="copyField('rf')" title="Копировать значение" class="p-2 rounded-lg bg-mc-bg hover:bg-slate-800 text-slate-400 hover:text-white border border-mc-border transition">
+                        <i data-lucide="copy" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <div class="relative">
+                    <input type="text" id="input-rf" data-unit="rf" placeholder="0" autocomplete="off"
+                        class="energy-input w-full bg-mc-bg border border-mc-border focus:border-red-500 rounded-xl px-4 py-3.5 text-xl font-mono text-white placeholder-slate-600 focus:outline-none transition-colors pr-16">
+                    <span class="absolute right-4 top-1/2 -translate-y-1/2 font-mono text-sm font-bold text-red-400 pointer-events-none">RF</span>
+                </div>
+                <div class="mt-2.5 flex items-center justify-between text-xs text-slate-400 font-mono">
+                    <span id="formatted-rf">0 RF</span>
+                    <span id="ratio-rf" class="text-slate-500">1 FE = 1 RF</span>
+                </div>
+            </div>
+
+            <!-- Карточка 3: Energy Units (EU) -->
+            <div class="bg-mc-card border border-mc-border hover:border-yellow-500/50 rounded-2xl p-5 transition-all shadow-lg group relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-1 h-full bg-mc-eu"></div>
+                <div class="flex items-start justify-between mb-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-lg text-white">Energy Units</span>
+                            <span class="px-2 py-0.5 text-xs font-mono font-bold rounded bg-yellow-500/15 text-yellow-400 border border-yellow-500/30">EU</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-0.5">IndustrialCraft 2 (IC2), GregTech, Tech Reborn</p>
+                    </div>
+                    <button onclick="copyField('eu')" title="Копировать значение" class="p-2 rounded-lg bg-mc-bg hover:bg-slate-800 text-slate-400 hover:text-white border border-mc-border transition">
+                        <i data-lucide="copy" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <div class="relative">
+                    <input type="text" id="input-eu" data-unit="eu" placeholder="0" autocomplete="off"
+                        class="energy-input w-full bg-mc-bg border border-mc-border focus:border-yellow-500 rounded-xl px-4 py-3.5 text-xl font-mono text-white placeholder-slate-600 focus:outline-none transition-colors pr-16">
+                    <span class="absolute right-4 top-1/2 -translate-y-1/2 font-mono text-sm font-bold text-yellow-400 pointer-events-none">EU</span>
+                </div>
+                <div class="mt-2.5 flex items-center justify-between text-xs text-slate-400 font-mono">
+                    <span id="formatted-eu">0 EU</span>
+                    <span id="ratio-eu" class="text-slate-500">4 FE = 1 EU</span>
+                </div>
+            </div>
+
+            <!-- Карточка 4: Mekanism Joules (J) -->
+            <div class="bg-mc-card border border-mc-border hover:border-emerald-500/50 rounded-2xl p-5 transition-all shadow-lg group relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-1 h-full bg-mc-joule"></div>
+                <div class="flex items-start justify-between mb-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-lg text-white">Joules (Джоули)</span>
+                            <span class="px-2 py-0.5 text-xs font-mono font-bold rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">J</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-0.5">Mekanism, Mekanism Generators</p>
+                    </div>
+                    <button onclick="copyField('j')" title="Копировать значение" class="p-2 rounded-lg bg-mc-bg hover:bg-slate-800 text-slate-400 hover:text-white border border-mc-border transition">
+                        <i data-lucide="copy" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <div class="relative">
+                    <input type="text" id="input-j" data-unit="j" placeholder="0" autocomplete="off"
+                        class="energy-input w-full bg-mc-bg border border-mc-border focus:border-emerald-500 rounded-xl px-4 py-3.5 text-xl font-mono text-white placeholder-slate-600 focus:outline-none transition-colors pr-16">
+                    <span class="absolute right-4 top-1/2 -translate-y-1/2 font-mono text-sm font-bold text-emerald-400 pointer-events-none">J</span>
+                </div>
+                <div class="mt-2.5 flex items-center justify-between text-xs text-slate-400 font-mono">
+                    <span id="formatted-j">0 J</span>
+                    <span id="ratio-j" class="text-slate-500">1 FE = 2.5 J</span>
+                </div>
+            </div>
+
+            <!-- Карточка 5: Applied Energistics (AE) -->
+            <div class="bg-mc-card border border-mc-border hover:border-purple-500/50 rounded-2xl p-5 transition-all shadow-lg group relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-1 h-full bg-mc-ae"></div>
+                <div class="flex items-start justify-between mb-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-lg text-white">AE Energy</span>
+                            <span class="px-2 py-0.5 text-xs font-mono font-bold rounded bg-purple-500/15 text-purple-400 border border-purple-500/30">AE</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-0.5">Applied Energistics 2 (МЭ-сеть)</p>
+                    </div>
+                    <button onclick="copyField('ae')" title="Копировать значение" class="p-2 rounded-lg bg-mc-bg hover:bg-slate-800 text-slate-400 hover:text-white border border-mc-border transition">
+                        <i data-lucide="copy" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <div class="relative">
+                    <input type="text" id="input-ae" data-unit="ae" placeholder="0" autocomplete="off"
+                        class="energy-input w-full bg-mc-bg border border-mc-border focus:border-purple-500 rounded-xl px-4 py-3.5 text-xl font-mono text-white placeholder-slate-600 focus:outline-none transition-colors pr-16">
+                    <span class="absolute right-4 top-1/2 -translate-y-1/2 font-mono text-sm font-bold text-purple-400 pointer-events-none">AE</span>
+                </div>
+                <div class="mt-2.5 flex items-center justify-between text-xs text-slate-400 font-mono">
+                    <span id="formatted-ae">0 AE</span>
+                    <span id="ratio-ae" class="text-slate-500">2 FE = 1 AE</span>
+                </div>
+            </div>
+
+            <!-- Карточка 6: Minecraft Joules (MJ) -->
+            <div class="bg-mc-card border border-mc-border hover:border-cyan-500/50 rounded-2xl p-5 transition-all shadow-lg group relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-1 h-full bg-mc-mj"></div>
+                <div class="flex items-start justify-between mb-3">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-lg text-white">Minecraft Joules</span>
+                            <span class="px-2 py-0.5 text-xs font-mono font-bold rounded bg-cyan-500/15 text-cyan-400 border border-cyan-500/30">MJ</span>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-0.5">BuildCraft, Forestry (старые версии)</p>
+                    </div>
+                    <button onclick="copyField('mj')" title="Копировать значение" class="p-2 rounded-lg bg-mc-bg hover:bg-slate-800 text-slate-400 hover:text-white border border-mc-border transition">
+                        <i data-lucide="copy" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <div class="relative">
+                    <input type="text" id="input-mj" data-unit="mj" placeholder="0" autocomplete="off"
+                        class="energy-input w-full bg-mc-bg border border-mc-border focus:border-cyan-500 rounded-xl px-4 py-3.5 text-xl font-mono text-white placeholder-slate-600 focus:outline-none transition-colors pr-16">
+                    <span class="absolute right-4 top-1/2 -translate-y-1/2 font-mono text-sm font-bold text-cyan-400 pointer-events-none">MJ</span>
+                </div>
+                <div class="mt-2.5 flex items-center justify-between text-xs text-slate-400 font-mono">
+                    <span id="formatted-mj">0 MJ</span>
+                    <span id="ratio-mj" class="text-slate-500">10 FE = 1 MJ</span>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- Справочная таблица соотношений -->
+        <section class="bg-mc-card border border-mc-border rounded-2xl overflow-hidden shadow-xl">
+            <div class="p-5 sm:p-6 border-b border-mc-border flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                        <i data-lucide="table-2" class="w-5 h-5 text-blue-400"></i>
+                        Матрица соотношений (Текущий профиль)
+                    </h2>
+                    <p class="text-xs text-slate-400 mt-1">Сколько единиц из столбца содержится в 1 единице из строки</p>
+                </div>
+                <span class="text-xs font-mono px-2.5 py-1 rounded bg-mc-bg border border-mc-border text-slate-300 self-start sm:self-auto">
+                    1 строка = X столбцов
+                </span>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-mc-bg/60 border-b border-mc-border text-xs font-mono uppercase text-slate-400">
+                            <th class="py-3.5 px-4 font-semibold">Единица (1 шт.)</th>
+                            <th class="py-3.5 px-4 text-orange-400">в FE</th>
+                            <th class="py-3.5 px-4 text-red-400">в RF</th>
+                            <th class="py-3.5 px-4 text-yellow-400">в EU</th>
+                            <th class="py-3.5 px-4 text-emerald-400">в Joules (J)</th>
+                            <th class="py-3.5 px-4 text-purple-400">в AE</th>
+                            <th class="py-3.5 px-4 text-cyan-400">в MJ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="matrix-body" class="divide-y divide-mc-border text-sm font-mono">
+                        <!-- Заполняется автоматически через JS -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Блок пояснений и особенностей модов -->
+        <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-mc-card/60 border border-mc-border rounded-xl p-4">
+                <div class="flex items-center gap-2 text-orange-400 font-bold text-sm mb-2">
+                    <span class="w-2 h-2 rounded-full bg-orange-400"></span>
+                    FE и RF (1 : 1)
+                </div>
+                <p class="text-xs text-slate-400 leading-relaxed">
+                    <strong class="text-slate-200">Forge Energy (FE)</strong> — встроенный API Minecraft Forge. <strong class="text-slate-200">Redstone Flux (RF)</strong> от CoFH исторически был первым стандартом, но начиная с MC 1.12+, RF является полной оберткой над FE в соотношении строго <span class="text-slate-200 font-mono">1:1</span>.
+                </p>
+            </div>
+
+            <div class="bg-mc-card/60 border border-mc-border rounded-xl p-4">
+                <div class="flex items-center gap-2 text-yellow-400 font-bold text-sm mb-2">
+                    <span class="w-2 h-2 rounded-full bg-yellow-400"></span>
+                    IndustrialCraft EU (4 : 1)
+                </div>
+                <p class="text-xs text-slate-400 leading-relaxed">
+                    В модах <strong class="text-slate-200">IC2</strong> и <strong class="text-slate-200">GregTech</strong> используется система напряжения (пакеты EU/t). Стандартный курс обмена в универсальных проводах (например, Mekanism Universal Cables): <span class="text-slate-200 font-mono">4 FE = 1 EU</span>.
+                </p>
+            </div>
+
+            <div class="bg-mc-card/60 border border-mc-border rounded-xl p-4">
+                <div class="flex items-center gap-2 text-emerald-400 font-bold text-sm mb-2">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    Mekanism Joules (1 : 2.5)
+                </div>
+                <p class="text-xs text-slate-400 leading-relaxed">
+                    Внутренняя единица мода <strong class="text-slate-200">Mekanism</strong> — Джоули (J). По умолчанию в конфигах Mekanism задано соотношение <span class="text-slate-200 font-mono">1 FE = 2.5 J</span> (или <span class="text-slate-200 font-mono">10 J = 1 EU</span>). В интерфейсе механизмов Mekanism можно переключать отображение на FE.
+                </p>
+            </div>
+
+            <div class="bg-mc-card/60 border border-mc-border rounded-xl p-4">
+                <div class="flex items-center gap-2 text-purple-400 font-bold text-sm mb-2">
+                    <span class="w-2 h-2 rounded-full bg-purple-400"></span>
+                    AE и BuildCraft MJ
+                </div>
+                <p class="text-xs text-slate-400 leading-relaxed">
+                    <strong class="text-slate-200">Applied Energistics 2</strong> принимает FE напрямую через Energy Acceptor по курсу <span class="text-slate-200 font-mono">2 FE = 1 AE</span>. Классический <strong class="text-slate-200">BuildCraft MJ</strong> оценивается как <span class="text-slate-200 font-mono">10 FE = 1 MJ</span> (в новых версиях BC использует MicroJoules).
+                </p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Подвал -->
+    <footer class="border-t border-mc-border py-6 mt-8 text-center text-xs text-slate-500">
+        <div class="max-w-6xl mx-auto px-4">
+            Соотношения основаны на стандартных конфигурациях модов Mekanism, Thermal Series, Applied Energistics 2 и GregTech.
+        </div>
+    </footer>
+
+    <script>
+        // Инициализация иконок Lucide
+        lucide.createIcons();
+
+        /**
+         * Конфигурация профилей конвертации.
+         * Все коэффициенты указаны относительно 1 FE (Сколько единиц данного типа в 1 FE).
+         * Например: fe: 1, j: 2.5 означает, что 1 FE = 2.5 J.
+         * eu: 0.25 означает, что 1 FE = 0.25 EU (то есть 4 FE = 1 EU).
+         */
+        const PROFILES = {
+            mekanism: {
+                name: 'Стандарт Mekanism',
+                ratesFromFE: {
+                    fe: 1,
+                    rf: 1,
+                    eu: 0.25,   // 4 FE = 1 EU
+                    j: 2.5,     // 1 FE = 2.5 J (10 J = 1 EU)
+                    ae: 0.5,    // 2 FE = 1 AE
+                    mj: 0.1     // 10 FE = 1 MJ
+                }
+            },
+            classic: {
+                name: 'Классический (1.7.10 / PowerConverters)',
+                ratesFromFE: {
+                    fe: 1,
+                    rf: 1,
+                    eu: 0.25,   // 4 RF = 1 EU
+                    j: 2.5,     // 1 RF = 2.5 J
+                    ae: 0.5,    // 2 RF = 1 AE
+                    mj: 0.1     // 10 RF = 1 MJ
+                }
+            },
+            gregtech: {
+                name: 'GregTech CEu (1.12.2 / 1.20.1)',
+                ratesFromFE: {
+                    fe: 1,
+                    rf: 1,
+                    eu: 0.25,   // 4 FE = 1 EU (стандарт GTEU <-> FE)
+                    j: 2.5,     // 1 FE = 2.5 J
+                    ae: 0.5,    // 2 FE = 1 AE
+                    mj: 0.1     // 10 FE = 1 MJ
+                }
+            }
+        };
+
+        const UNIT_META = [
+            { id: 'fe', label: 'FE (Forge Energy)', color: 'text-orange-400' },
+            { id: 'rf', label: 'RF (Redstone Flux)', color: 'text-red-400' },
+            { id: 'eu', label: 'EU (IndustrialCraft)', color: 'text-yellow-400' },
+            { id: 'j',  label: 'J (Mekanism Joules)', color: 'text-emerald-400' },
+            { id: 'ae', label: 'AE (Applied Energistics)', color: 'text-purple-400' },
+            { id: 'mj', label: 'MJ (BuildCraft)', color: 'text-cyan-400' }
+        ];
+
+        let currentProfileKey = 'mekanism';
+        let currentBaseFE = 0; // Храним текущее значение в FE как единый источник истины
+
+        // DOM-элементы
+        const inputs = document.querySelectorAll('.energy-input');
+        const presetSelect = document.getElementById('preset-select');
+        const matrixBody = document.getElementById('matrix-body');
+
+        /**
+         * Парсинг пользовательского ввода с поддержкой пробелов, запятых и метрических приставок (k, M, G, T, P)
+         */
+        function parseEnergyInput(rawStr) {
+            if (!rawStr) return NaN;
+            // Очищаем пробелы и меняем запятую на точку
+            let str = rawStr.trim().replace(/\s+/g, '').replace(/,/g, '.');
+            if (str === '' || str === '.') return 0;
+
+            // Проверяем наличие суффикса множителя в конце строки
+            const match = str.match(/^([+-]?\d*\.?\d+(?:e[+-]?\d+)?)([kKmMgGtTpP]?)$/);
+            if (!match) return NaN;
+
+            let num = parseFloat(match[1]);
+            const suffix = match[2].toLowerCase();
+
+            const multipliers = {
+                '': 1,
+                'k': 1e3,
+                'm': 1e6,
+                'g': 1e9,
+                't': 1e12,
+                'p': 1e15
+            };
+
+            return num * (multipliers[suffix] || 1);
+        }
+
+        /**
+         * Форматирование числа для отображения в поле ввода (без лишних нулей после запятой)
+         */
+        function formatNumberForInput(val) {
+            if (val === 0 || isNaN(val)) return '';
+            // Если число очень большое или очень маленькое, используем аккуратное округление
+            if (Math.abs(val) >= 1e15) {
+                return val.toExponential(4);
+            }
+            // Округляем до 6 значащих знаков после запятой, убирая хвостовые нули
+            const rounded = Math.round(val * 1e6) / 1e6;
+            // Форматируем с пробелами для разрядов для удобства чтения
+            const parts = rounded.toString().split('.');
+            parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+            return parts.join('.');
+        }
+
+        /**
+         * Компактное форматирование с приставками (k, M, G, T) для подписи под полем
+         */
+        function formatCompact(val, unitSymbol) {
+            if (!val || isNaN(val) || val === 0) return `0 ${unitSymbol}`;
+            const abs = Math.abs(val);
+            const sign = val < 0 ? '-' : '';
+            
+            const tiers = [
+                { threshold: 1e15, suffix: 'P' },
+                { threshold: 1e12, suffix: 'T' },
+                { threshold: 1e9,  suffix: 'G' },
+                { threshold: 1e6,  suffix: 'M' },
+                { threshold: 1e3,  suffix: 'k' }
+            ];
+
+            for (let tier of tiers) {
+                if (abs >= tier.threshold) {
+                    const scaled = (abs / tier.threshold).toFixed(2).replace(/\.?0+$/, '');
+                    return `${sign}${scaled} ${tier.suffix}${unitSymbol}`;
+                }
+            }
+
+            const small = (Math.round(abs * 1000) / 1000).toString();
+            return `${sign}${small} ${unitSymbol}`;
+        }
+
+        /**
+         * Пересчет всех полей на основе измененного поля
+         */
+        function handleInput(e) {
+            const sourceUnit = e.target.dataset.unit;
+            const rawValue = e.target.value;
+
+            if (rawValue.trim() === '') {
+                currentBaseFE = 0;
+                updateAllFields(sourceUnit);
+                return;
+            }
+
+            const numericVal = parseEnergyInput(rawValue);
+            if (isNaN(numericVal)) {
+                // Подсветка некорректного ввода
+                e.target.classList.add('border-red-500');
+                return;
+            } else {
+                e.target.classList.remove('border-red-500');
+            }
+
+            const rates = PROFILES[currentProfileKey].ratesFromFE;
+            // Переводим введенное значение в базовые FE
+            currentBaseFE = numericVal / rates[sourceUnit];
+
+            updateAllFields(sourceUnit);
+        }
+
+        /**
+         * Обновление значений во всех карточках (кроме активного поля ввода, чтобы не сбивать курсор)
+         */
+        function updateAllFields(skipUnit = null) {
+            const rates = PROFILES[currentProfileKey].ratesFromFE;
+
+            UNIT_META.forEach(unit => {
+                const val = currentBaseFE * rates[unit.id];
+                const inputEl = document.getElementById(`input-${unit.id}`);
+                const formattedEl = document.getElementById(`formatted-${unit.id}`);
+
+                if (unit.id !== skipUnit) {
+                    inputEl.value = formatNumberForInput(val);
+                    inputEl.classList.remove('border-red-500');
+                }
+
+                formattedEl.textContent = formatCompact(val, unit.id.toUpperCase());
+            });
+        }
+
+        /**
+         * Обновление справочной матрицы соотношений и подписей курсов на карточках
+         */
+        function renderMatrixAndRatios() {
+            const rates = PROFILES[currentProfileKey].ratesFromFE;
+
+            // Обновляем подсказки соотношений внизу каждой карточки
+            document.getElementById('ratio-rf').textContent = `1 FE = ${rates.rf} RF`;
+            document.getElementById('ratio-eu').textContent = `${1 / rates.eu} FE = 1 EU`;
+            document.getElementById('ratio-j').textContent  = `1 FE = ${rates.j} J`;
+            document.getElementById('ratio-ae').textContent = `${1 / rates.ae} FE = 1 AE`;
+            document.getElementById('ratio-mj').textContent = `${1 / rates.mj} FE = 1 MJ`;
+
+            // Перестраиваем таблицу матрицы
+            matrixBody.innerHTML = '';
+
+            UNIT_META.forEach(rowUnit => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-800/40 transition-colors';
+
+                // Первая ячейка — название единицы строки
+                let rowHtml = `<td class="py-3 px-4 font-semibold ${rowUnit.color} whitespace-nowrap">1 ${rowUnit.id.toUpperCase()}</td>`;
+
+                // Пересчитываем 1 единицу строки в каждую единицу столбца
+                // Формула: (1 / rates[rowUnit]) * rates[colUnit]
+                UNIT_META.forEach(colUnit => {
+                    const ratio = rates[colUnit.id] / rates[rowUnit.id];
+                    const formattedRatio = Math.round(ratio * 10000) / 10000;
+                    const isSelf = rowUnit.id === colUnit.id;
+                    
+                    rowHtml += `<td class="py-3 px-4 ${isSelf ? 'text-slate-500 font-bold' : 'text-slate-200'}">${formattedRatio}</td>`;
+                });
+
+                tr.innerHTML = rowHtml;
+                matrixBody.appendChild(tr);
+            });
+        }
+
+        /**
+         * Быстрая установка значения в FE
+         */
+        function setQuickValue(feAmount) {
+            currentBaseFE = feAmount;
+            updateAllFields(null);
+        }
+
+        /**
+         * Сброс всех полей
+         */
+        function resetAll() {
+            currentBaseFE = 0;
+            inputs.forEach(inp => {
+                inp.value = '';
+                inp.classList.remove('border-red-500');
+            });
+            updateAllFields(null);
+        }
+
+        /**
+         * Копирование чистого числа из поля в буфер обмена
+         */
+        function copyField(unitId) {
+            const rates = PROFILES[currentProfileKey].ratesFromFE;
+            const val = currentBaseFE * rates[unitId];
+            // Округляем до 6 знаков и убираем пробелы для вставки в калькуляторы/конфиги
+            const cleanNumber = (Math.round(val * 1e6) / 1e6).toString();
+
+            const tempInput = document.createElement('textarea');
+            tempInput.value = cleanNumber;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                showToast(`Скопировано: ${cleanNumber} ${unitId.toUpperCase()}`);
+            } catch (err) {
+                showToast('Не удалось скопировать');
+            }
+            document.body.removeChild(tempInput);
+        }
+
+        /**
+         * Всплывающее уведомление (Toast)
+         */
+        let toastTimeout;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-message');
+            toastMsg.textContent = msg;
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2500);
+        }
+
+        // Слушатели событий
+        inputs.forEach(input => {
+            input.addEventListener('input', handleInput);
+            // При потере фокуса красиво форматируем введенное число (например, если вводили "10k")
+            input.addEventListener('blur', () => {
+                updateAllFields(null);
+            });
+        });
+
+        presetSelect.addEventListener('change', (e) => {
+            currentProfileKey = e.target.value;
+            renderMatrixAndRatios();
+            updateAllFields(null);
+            showToast(`Выбран профиль: ${PROFILES[currentProfileKey].name}`);
+        });
+
+        // Инициализация при загрузке
+        renderMatrixAndRatios();
+        setQuickValue(1000); // Стартовое демонстрационное значение: 1 000 FE
+    </script>
+</body>
+</html>
